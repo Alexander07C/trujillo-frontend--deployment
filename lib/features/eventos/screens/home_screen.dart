@@ -5,6 +5,7 @@ import 'package:app_trujillo/features/eventos/screens/turismo_screen.dart';
 import 'package:app_trujillo/features/auth/screens/perfil_screen.dart';
 import 'package:app_trujillo/features/mapa/screens/mapa_screen.dart';
 import 'package:app_trujillo/features/eventos/models/evento_model.dart';
+import 'package:app_trujillo/features/eventos/services/evento_service.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -15,65 +16,37 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _paginaActual = 0;
-  CategoriaEvento? _categoriaSeleccionada;
+  String? _categoriaSeleccionada;
 
-  // Datos de ejemplo mientras no hay backend
-  final List<Map<String, dynamic>> _eventos = [
-    {
-      'titulo': 'Concurso Nacional de Marinera',
-      'lugar': 'Coliseo Gran Chimú',
-      'fecha': 'Enero 2026',
-      'categoria': 'danza',
-      'esGratuito': false,
-      'precio': 25.0,
-      'tipo': 'tradicional',
-    },
-    {
-      'titulo': 'Festival Internacional de la Primavera',
-      'lugar': 'Toda la ciudad',
-      'fecha': 'Septiembre 2026',
-      'categoria': 'cultural',
-      'esGratuito': true,
-      'precio': 0.0,
-      'tipo': 'tradicional',
-    },
-    {
-      'titulo': 'Trujillo: Juventud y Raíces',
-      'lugar': 'Coliseo Inca',
-      'fecha': '13 Feb 2026',
-      'categoria': 'cultural',
-      'esGratuito': true,
-      'precio': 0.0,
-      'tipo': 'municipal',
-    },
-    {
-      'titulo': 'Festival Internacional de Danzas Folklóricas',
-      'lugar': 'Teatro San Juan',
-      'fecha': '10 Oct 2025',
-      'categoria': 'danza',
-      'esGratuito': false,
-      'precio': 25.0,
-      'tipo': 'especial',
-    },
-    {
-      'titulo': 'Temporada Cultural CEPROCUT 2026',
-      'lugar': 'Teatros y centros culturales',
-      'fecha': 'Todo 2026',
-      'categoria': 'teatro',
-      'esGratuito': true,
-      'precio': 0.0,
-      'tipo': 'artistico',
-    },
-    {
-      'titulo': 'Aniversario Independencia de Trujillo',
-      'lugar': 'Plaza de Armas',
-      'fecha': '29 Dic 2026',
-      'categoria': 'cultural',
-      'esGratuito': true,
-      'precio': 0.0,
-      'tipo': 'municipal',
-    },
-  ];
+  List<EventoModel> _eventos = [];
+  bool _cargando = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _cargarEventos();
+  }
+
+  Future<void> _cargarEventos() async {
+    setState(() {
+      _cargando = true;
+      _error = null;
+    });
+    try {
+      final eventos = await EventoService.obtenerEventos();
+      setState(() {
+        _eventos = eventos;
+        _cargando = false;
+      });
+    } catch (e) {
+      setState(() {
+        _cargando = false;
+        _error = 'No se pudo conectar al backend';
+      });
+      debugPrint('Error cargando eventos: $e');
+    }
+  }
 
   final List<Map<String, dynamic>> _categorias = [
     {'nombre': 'Todos', 'icono': '🎯', 'valor': null},
@@ -81,15 +54,14 @@ class _HomeScreenState extends State<HomeScreen> {
     {'nombre': 'Danza', 'icono': '💃', 'valor': 'danza'},
     {'nombre': 'Teatro', 'icono': '🎬', 'valor': 'teatro'},
     {'nombre': 'Música', 'icono': '🎶', 'valor': 'musica'},
-    {'nombre': 'Turismo', 'icono': '🗺️', 'valor': 'turistico'},
-    {'nombre': 'Arte', 'icono': '🎨', 'valor': 'arte'},
-    {'nombre': 'Taller', 'icono': '🛠️', 'valor': 'taller'},
+    {'nombre': 'Religioso', 'icono': '⛪', 'valor': 'religioso'},
+    {'nombre': 'Gastronomía', 'icono': '🍽️', 'valor': 'gastronomia'},
   ];
 
-  List<Map<String, dynamic>> get _eventosFiltrados {
+  List<EventoModel> get _eventosFiltrados {
     if (_categoriaSeleccionada == null) return _eventos;
     return _eventos
-        .where((e) => e['categoria'] == _categoriaSeleccionada!.name)
+        .where((e) => e.categoria == _categoriaSeleccionada)
         .toList();
   }
 
@@ -142,7 +114,6 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildPaginaInicio() {
     return CustomScrollView(
       slivers: [
-        // AppBar con búsqueda
         SliverAppBar(
           expandedHeight: 120,
           floating: true,
@@ -186,7 +157,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
 
-        // Filtros por categoría
         SliverToBoxAdapter(
           child: SizedBox(
             height: 50,
@@ -196,13 +166,10 @@ class _HomeScreenState extends State<HomeScreen> {
               itemCount: _categorias.length,
               itemBuilder: (context, index) {
                 final cat = _categorias[index];
-                final seleccionado = _categoriaSeleccionada?.name == cat['valor'];
+                final seleccionado = _categoriaSeleccionada == cat['valor'];
                 return GestureDetector(
                   onTap: () => setState(() {
-                    _categoriaSeleccionada = cat['valor'] == null
-                        ? null
-                        : CategoriaEvento.values.firstWhere(
-                            (e) => e.name == cat['valor']);
+                    _categoriaSeleccionada = cat['valor'];
                   }),
                   child: Container(
                     margin: const EdgeInsets.only(right: 8),
@@ -239,7 +206,6 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
 
-        // Sección destacados
         const SliverToBoxAdapter(
           child: Padding(
             padding: EdgeInsets.fromLTRB(16, 8, 16, 4),
@@ -250,38 +216,66 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
 
-        // Lista de eventos
-        SliverPadding(
-          padding: const EdgeInsets.all(12),
-          sliver: SliverList(
-            delegate: SliverChildBuilderDelegate(
-                  (context, index) {
-                final evento = _eventosFiltrados[index];
-                return _buildTarjetaEvento(evento);
-              },
-              childCount: _eventosFiltrados.length,
+        if (_cargando)
+          const SliverFillRemaining(
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (_error != null)
+          SliverFillRemaining(
+            child: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.cloud_off, size: 48, color: Colors.grey.shade400),
+                  const SizedBox(height: 12),
+                  Text(_error!, style: TextStyle(color: Colors.grey.shade600)),
+                  const SizedBox(height: 12),
+                  ElevatedButton(
+                    onPressed: _cargarEventos,
+                    style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.primario),
+                    child: const Text('Reintentar',
+                        style: TextStyle(color: Colors.white)),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ),
+          )
+        else if (_eventosFiltrados.isEmpty)
+            const SliverFillRemaining(
+              child: Center(child: Text('No hay eventos en esta categoría')),
+            )
+          else
+            SliverPadding(
+              padding: const EdgeInsets.all(12),
+              sliver: SliverList(
+                delegate: SliverChildBuilderDelegate(
+                      (context, index) {
+                    final evento = _eventosFiltrados[index];
+                    return _buildTarjetaEvento(evento);
+                  },
+                  childCount: _eventosFiltrados.length,
+                ),
+              ),
+            ),
       ],
     );
   }
 
-  Widget _buildTarjetaEvento(Map<String, dynamic> evento) {
+  Widget _buildTarjetaEvento(EventoModel evento) {
     final colores = {
       'cultural': AppTheme.primario,
       'danza': const Color(0xFFAD1457),
       'teatro': const Color(0xFF4527A0),
       'musica': const Color(0xFF6A1B9A),
-      'turistico': const Color(0xFF1565C0),
-      'arte': const Color(0xFF00838F),
-      'taller': const Color(0xFF558B2F),
+      'religioso': const Color(0xFF1565C0),
+      'gastronomia': const Color(0xFFE65100),
     };
-    final color = colores[evento['categoria']] ?? AppTheme.primario;
+    final color = colores[evento.categoria] ?? AppTheme.primario;
 
     return GestureDetector(
       onTap: () => Navigator.pushNamed(context, AppRouter.detalle,
-          arguments: 1),
+          arguments: evento.id ?? 1),
       child: Container(
         margin: const EdgeInsets.only(bottom: 12),
         decoration: BoxDecoration(
@@ -298,7 +292,6 @@ class _HomeScreenState extends State<HomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Banner de color
             Container(
               height: 6,
               decoration: BoxDecoration(
@@ -318,7 +311,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     children: [
                       Expanded(
                         child: Text(
-                          evento['titulo'],
+                          evento.titulo,
                           style: const TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.bold,
@@ -336,9 +329,9 @@ class _HomeScreenState extends State<HomeScreen> {
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
-                          evento['esGratuito']
+                          evento.esGratuito
                               ? 'Gratuito'
-                              : 'S/ ${evento['precio']}',
+                              : 'S/ ${evento.precio}',
                           style: TextStyle(
                             color: color,
                             fontSize: 10,
@@ -357,7 +350,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       Expanded(
                         flex: 1,
                         child: Text(
-                          evento['fecha'],
+                          evento.fecha,
                           style: TextStyle(
                             color: Colors.grey.shade600,
                             fontSize: 11,
@@ -372,7 +365,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       Expanded(
                         flex: 1,
                         child: Text(
-                          evento['lugar'],
+                          evento.lugar,
                           style: TextStyle(
                             color: Colors.grey.shade600,
                             fontSize: 11,
@@ -394,7 +387,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
-                          evento['tipo'].toString().toUpperCase(),
+                          evento.tipo.toUpperCase(),
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 9,
@@ -415,4 +408,3 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 }
-
